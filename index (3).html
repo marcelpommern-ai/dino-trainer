@@ -1,0 +1,842 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Dino Trainer 41.0 (Final Fix)</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🦖</text></svg>">
+
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600&family=Quicksand:wght@500;700&display=swap');
+
+:root {
+    --primary: #FF9800;
+    --text-color: #455A64;
+    --accent: #E91E63;
+    --bg-sky: #E0F7FA;
+    --bg-grass: #AED581;
+    --card-bg: rgba(255,255,255,0.95);
+}
+
+/* NACHT MODUS */
+body.night-mode {
+    --bg-sky: #1A237E;
+    --bg-grass: #1B5E20;
+    --text-color: #ECEFF1;
+    --card-bg: rgba(30, 40, 60, 0.95);
+}
+body.night-mode .setting-group { background: #283593; color: white; border: 1px solid #3949AB; }
+body.night-mode #speech-bubble { background: #333; color: white; }
+body.night-mode #speech-bubble::after { border-color: #333 transparent; }
+body.night-mode .info-badge { background: #283593; color: #fff; }
+body.night-mode h2, body.night-mode label, body.night-mode .lang-btn { color: white; }
+
+/* FIX: Standard Inputs im Nachtmodus anpassen (außer Elternbereich) */
+body.night-mode input:not(.parent-input), body.night-mode select:not(.parent-input) { 
+    background: #1A237E; color: white; border-color: #5C6BC0; 
+}
+
+body {
+    font-family: 'Quicksand', sans-serif;
+    background: linear-gradient(180deg, var(--bg-sky) 60%, var(--bg-grass) 60%);
+    background-size: 100% 100%;
+    margin: 0; height: 100vh;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    overflow: hidden; user-select: none; -webkit-tap-highlight-color: transparent;
+    transition: all 1s ease;
+}
+
+/* HIMMEL */
+#sky-object {
+    position: absolute; top: 5%; right: 10%; width: 60px; height: 60px;
+    border-radius: 50%; z-index: 1; transition: all 1s;
+    display: flex; align-items: center; justify-content: center; font-size: 40px;
+    animation: floatSky 5s ease-in-out infinite;
+}
+@keyframes floatSky { 0%,100%{transform:translateY(0);} 50%{transform:translateY(-10px);} }
+body:not(.night-mode) #sky-object { background: #FDB813; box-shadow: 0 0 20px #FF9800; }
+body:not(.night-mode) #sky-object::after { content: '☀️'; font-size: 0; }
+body.night-mode #sky-object { background: transparent; box-shadow: none; }
+body.night-mode #sky-object::after { content: '🌙'; font-size: 50px; text-shadow: 0 0 10px white; }
+body.night-mode::before { content: ".   .     * .   * .   ."; color: white; position: absolute; top:0; left:0; width:100%; height:50%; font-size: 20px; opacity: 0.5; z-index: 0; white-space: pre; overflow: hidden; pointer-events: none; }
+
+.alarm-active { animation: bg-pulse 1s infinite !important; background: none !important; background-color: #FFEBEE !important; }
+@keyframes bg-pulse { 0% { background-color: #FFEBEE; } 50% { background-color: #EF9A9A; } 100% { background-color: #FFEBEE; } }
+
+button { font-family: 'Fredoka', sans-serif; border: none; outline: none; cursor: pointer; transition: 0.1s; }
+button:active { transform: scale(0.95); }
+
+/* SCREEN CONTAINER */
+#setup-screen, #lang-screen {
+    background: var(--card-bg); padding: 25px; border-radius: 30px;
+    box-shadow: 0 15px 40px rgba(0,0,0,0.15); width: 85%; max-width: 380px;
+    max-height: 85vh; overflow-y: auto; border: 4px solid #fff; z-index: 100;
+    backdrop-filter: blur(5px); transition: background 0.5s;
+    display: none; 
+}
+
+h2 { text-align: center; color: var(--primary); margin: 0 0 15px 0; font-size: 26px; }
+.setting-group { background: #F5F7F8; padding: 12px; border-radius: 15px; margin-bottom: 10px; transition: background 0.5s; }
+.setting-group label { display: block; font-weight: 700; font-size: 14px; margin-bottom: 5px; color: var(--text-color); }
+input, select { width: 100%; padding: 10px; border-radius: 10px; border: 1px solid #CFD8DC; font-family: 'Quicksand', sans-serif; font-weight: bold; box-sizing:border-box;}
+.btn-start { width: 100%; padding: 15px; background: linear-gradient(45deg, #43A047, #66BB6A); color: white; border-radius: 20px; font-size: 20px; margin-top: 10px; box-shadow: 0 6px 0 #2E7D32; }
+
+/* LANG GRID */
+.lang-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 15px; }
+.lang-btn { background: #fff; padding: 15px; border-radius: 15px; font-size: 16px; text-align: center; border: 2px solid #eee; box-shadow: 0 4px 0 #ddd; color: #333; }
+.lang-btn:active { transform: translateY(4px); box-shadow: none; }
+
+/* DESIGN FIX: ELTERN BEREICH (Immer Weiß) */
+#parent-settings {
+    display:none; margin-top:10px; 
+    background:#FFF3E0; 
+    padding:15px; border-radius:15px;
+    border: 2px dashed #FFB74D;
+}
+#parent-settings input, #parent-settings select {
+    background-color: #ffffff !important;
+    color: #000000 !important;
+    border: 2px solid #ccc !important;
+}
+#parent-settings label {
+    color: #E65100 !important; 
+    text-shadow: none !important;
+}
+#parent-settings hr { border: 0; border-top: 1px solid #FFB74D; margin: 10px 0; }
+
+/* GAME SCREEN */
+#game-screen { display: none; width: 100%; height: 100%; flex-direction: column; align-items: center; justify-content: space-between; padding: 20px 0; box-sizing: border-box; position: relative; z-index: 10; }
+.top-bar { display: flex; gap: 10px; align-items: center; z-index: 10; margin-top: 10px; }
+.info-badge { background: white; padding: 5px 15px; border-radius: 20px; font-weight: bold; font-family: 'Fredoka', sans-serif; box-shadow: 0 4px 10px rgba(0,0,0,0.1); font-size: 20px; color: var(--text-color); }
+
+/* PET AREA */
+#pet-area { position: relative; flex-grow: 1; width: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+#avatar-wrapper { position: relative; width: 150px; height: 150px; display:flex; justify-content:center; align-items:center; transition: transform 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275); }
+#avatar { font-size: 90px; transition: transform 0.3s; cursor: pointer; filter: drop-shadow(0 10px 0 rgba(0,0,0,0.1)); z-index: 5; animation: breathe 3s ease-in-out infinite; user-select: none; }
+#hat-slot { position: absolute; top: -30px; left: 50%; transform: translateX(-50%); font-size: 50px; z-index: 6; pointer-events: none; filter: drop-shadow(0 5px 0 rgba(0,0,0,0.1)); animation: hatBob 3s ease-in-out infinite; }
+@keyframes hatBob { 0%,100%{margin-top:0;} 50%{margin-top:-5px;} }
+
+#speech-bubble {
+    background: white; padding: 10px 20px; border-radius: 20px;
+    position: absolute; top: -20%; font-family: 'Fredoka', sans-serif; font-size: 16px; color: #333;
+    box-shadow: 0 5px 15px rgba(0,0,0,0.1); opacity: 0; transition: opacity 0.3s, transform 0.3s;
+    transform: translateY(10px); pointer-events: none; z-index: 20; width: max-content;
+}
+#speech-bubble::after { content: ''; position: absolute; bottom: -10px; left: 50%; border-width: 10px 10px 0; border-style: solid; border-color: white transparent; transform: translateX(-50%); }
+
+/* ANIMATIONEN */
+@keyframes breathe { 0%, 100% { transform: scale(1) translateY(0); } 50% { transform: scale(1.05) translateY(-5px); } }
+.mood-sad { animation: sadBreath 3s infinite !important; filter: grayscale(0.3); }
+@keyframes sadBreath { 0%,100% { transform: scale(1) rotate(0deg); } 50% { transform: scale(0.95) rotate(-5deg); } }
+.mood-happy { animation: happyBounce 2s infinite !important; }
+@keyframes happyBounce { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
+.mood-sleep { opacity: 0.7; animation: sleepSnore 4s infinite !important; }
+@keyframes sleepSnore { 0%,100% { transform: scale(1); } 50% { transform: scale(1.05); } }
+.chewing { animation: chewAnim 0.4s infinite !important; }
+@keyframes chewAnim { 0% { transform: scaleY(1); } 50% { transform: scaleY(0.8); } 100% { transform: scaleY(1); } }
+.pet-reaction { animation: petJump 0.3s !important; }
+@keyframes petJump { 0% { transform: scale(1); } 50% { transform: scale(1.3) rotate(10deg); } 100% { transform: scale(1); } }
+.attention { animation: shake 0.5s infinite !important; }
+@keyframes shake { 0% { transform: rotate(0deg); } 25% { transform: rotate(5deg); } 75% { transform: rotate(-5deg); } 100% { transform: rotate(0deg); } }
+
+/* PARTIKEL */
+.crumb { position: absolute; font-size: 24px; pointer-events: none; animation: flyOut 1s forwards; z-index: 6; }
+@keyframes flyOut { 0% { transform: translate(0,0) scale(1); opacity: 1; } 100% { transform: translate(var(--tx), var(--ty)) scale(0); opacity: 0; } }
+.heart { position: absolute; font-size: 30px; color: var(--accent); animation: floatUp 1.5s forwards; pointer-events: none; z-index: 6; }
+@keyframes floatUp { 0% { opacity:1; transform:translateY(0) scale(0.5); } 100% { opacity:0; transform:translateY(-100px) scale(1.5); } }
+.float-text { position: absolute; font-family: 'Fredoka', sans-serif; color: var(--primary); font-size: 28px; font-weight: bold; pointer-events: none; animation: floatUp 1s forwards; text-shadow: 2px 2px 0 #fff; z-index: 7; }
+
+/* CONTROLS */
+.stats-container { width: 85%; max-width: 320px; background: rgba(255,255,255,0.9); padding: 15px; border-radius: 20px; margin-bottom: 20px; z-index: 10; box-shadow: 0 5px 15px rgba(0,0,0,0.05); }
+.bar-wrap { height: 25px; background: #ECEFF1; border-radius: 15px; overflow: hidden; position: relative; border: 2px solid white; }
+#hunger-bar { height: 100%; width: 0%; background: linear-gradient(90deg, #FFEB3B, #FFC107, #FF9800); transition: width 0.5s cubic-bezier(0.34, 1.56, 0.64, 1); }
+.bar-label { text-align: center; font-size: 14px; font-weight: bold; margin-bottom: 5px; color: #546E7A; }
+
+.controls { display: flex; gap: 15px; align-items: center; margin-bottom: 20px; z-index: 20; width: 100%; justify-content: center; }
+#bite-btn { background: linear-gradient(to bottom, #FF9800, #F57C00); color: white; padding: 15px 40px; font-size: 24px; border-radius: 50px; box-shadow: 0 8px 0 #E65100; }
+#bite-btn:active:not(:disabled) { transform: translateY(8px); box-shadow: none; }
+#bite-btn:disabled { background: #CFD8DC; box-shadow: none; color: #90A4AE; }
+#pause-btn { width: 65px; height: 65px; border-radius: 50%; background: white; font-size: 28px; box-shadow: 0 6px 0 #B0BEC5; color: #546E7A; display: flex; align-items: center; justify-content: center; }
+#pause-btn:active { transform: translateY(6px); box-shadow: none; }
+
+/* OVERLAYS */
+.overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.7); z-index: 200; align-items: center; justify-content: center; backdrop-filter: blur(5px); }
+.box { background: white; padding: 25px; border-radius: 25px; width: 85%; max-width: 350px; text-align: center; box-shadow: 0 20px 50px rgba(0,0,0,0.3); animation: popIn 0.3s; max-height: 80vh; overflow-y: auto; position: relative; }
+@keyframes popIn { from { transform: scale(0.8); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+
+.pin-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 15px; }
+.pin-btn { background: #ECEFF1; padding: 15px; border-radius: 10px; font-size: 18px; font-weight: bold; color: #455A64; box-shadow: 0 4px 0 #CFD8DC; }
+.pin-btn:active { transform: translateY(4px); box-shadow: none; }
+
+/* SHOP */
+.shop-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 15px; text-align: left; }
+.shop-item { background: #F5F7F8; border-radius: 15px; padding: 10px; border: 2px solid #eee; text-align: center; }
+.shop-item.owned { border-color: #4CAF50; background: #E8F5E9; }
+.shop-item.equipped { border-color: #FF9800; background: #FFF3E0; box-shadow: 0 0 10px rgba(255,152,0,0.3); }
+.item-icon { font-size: 30px; display: block; margin-bottom: 5px; }
+.item-price { font-size: 12px; font-weight: bold; color: #E91E63; }
+.shop-btn { width: 100%; padding: 5px; margin-top: 5px; font-size: 12px; border-radius: 8px; }
+.btn-buy { background: #2196F3; color: white; }
+.btn-equip { background: #4CAF50; color: white; }
+.coin-display { background: #FFD700; color: #B00020; padding: 5px 15px; border-radius: 20px; font-weight: bold; font-family: 'Fredoka', sans-serif; box-shadow: 0 2px 5px rgba(0,0,0,0.2); display: inline-block; margin-bottom: 10px; border: 2px solid #fff; }
+
+.legal-text { text-align: left; font-size: 13px; color: #333; line-height: 1.5; margin-top: 10px; border-top: 1px solid #eee; padding-top: 10px; }
+.legal-text h4 { margin: 15px 0 5px 0; font-weight:bold; color: #000; }
+.copyright { text-align:center; font-size:10px; color:#999; margin-top:20px; }
+</style>
+</head>
+<body>
+
+<div id="sky-object"></div>
+
+<div id="lang-screen">
+    <h2>🌍 Language</h2>
+    <div class="lang-grid">
+        <button class="lang-btn" onclick="setLang('de')">🇩🇪 Deutsch</button>
+        <button class="lang-btn" onclick="setLang('en')">🇬🇧 English</button>
+    </div>
+</div>
+
+<div id="setup-screen">
+    <div style="display:flex; justify-content:space-between; align-items:center;">
+        <h2 id="lbl-title">Dino Trainer</h2>
+        <button onclick="document.getElementById('lang-screen').style.display='block';document.getElementById('setup-screen').style.display='none'" style="font-size:20px; background:none;">🌍</button>
+    </div>
+    
+    <div style="text-align:center;">
+        <div class="coin-display">🪙 <span id="coin-count">0</span> <span id="lbl-coins"></span></div>
+        <button onclick="openShop()" style="background:#E91E63; color:white; padding:5px 10px; border-radius:15px; font-size:12px; margin-left:5px;" id="lbl-shop">🛒 Shop</button>
+    </div>
+
+    <div class="setting-group">
+        <label id="lbl-name">Name</label>
+        <input type="text" id="inp-child-name" placeholder="...">
+    </div>
+
+    <div class="setting-group">
+        <label id="lbl-animal">Tier</label>
+        <select id="inp-animal" style="font-size:18px; padding:12px;" onchange="save()"></select>
+        <small id="unlock-info" style="color:#E91E63; display:block; margin-top:5px; font-size:12px; font-weight:bold;"></small>
+    </div>
+
+    <div class="setting-group">
+        <label><span id="lbl-time">Zeit</span>: <span id="v-time">20</span></label>
+        <input type="range" id="inp-time" min="0" max="60" value="20" oninput="updLbl('v-time',this.value)">
+    </div>
+
+    <div class="setting-group">
+        <label><span id="lbl-bites">Bissen</span>: <span id="v-bites">20</span></label>
+        <input type="range" id="inp-bites" min="0" max="50" value="20" oninput="updLbl('v-bites',this.value)">
+    </div>
+
+    <div class="setting-group">
+        <label><span id="lbl-dream">Träum-Alarm</span>: <span id="v-dream">30</span></label>
+        <input type="range" id="inp-dream" min="0" max="120" value="30" oninput="updLbl('v-dream',this.value)">
+    </div>
+
+    <div class="setting-group">
+        <label><span id="lbl-chew">Kauen</span>: <span id="v-chew">5</span></label>
+        <input type="range" id="inp-chew" min="0" max="20" value="5" oninput="updLbl('v-chew',this.value)">
+    </div>
+
+    <div style="text-align:center; margin-top:20px;">
+        <button onclick="document.getElementById('parent-settings').style.display='block'" style="background:none; color:#90A4AE; font-size:12px; text-decoration:underline;" id="lbl-parent">⚙️ Eltern</button>
+    </div>
+    
+    <div id="parent-settings">
+        <label>💊 <span id="lbl-meds">Medikament</span></label>
+        <input type="text" id="inp-meds" class="parent-input" placeholder="Name">
+        <select id="inp-meds-time" class="parent-input" style="margin-top:5px;"><option value="before" id="op-before">Vorher</option><option value="after" id="op-after">Nachher</option></select>
+        <hr>
+        <label>🎁 <span id="lbl-reward">Belohnung</span></label>
+        <input type="text" id="inp-reward" class="parent-input" placeholder="z.B. Eis">
+        <input type="number" id="inp-reward-target" class="parent-input" value="5" placeholder="Anzahl">
+        <div style="font-size:11px; margin-top:5px;"><span id="lbl-progress">Fortschritt</span>: <span id="reward-count">0</span></div>
+        <button onclick="resetRewards()" style="font-size:10px; background:#ddd; padding:4px; margin-top:5px;">Reset</button>
+        <hr>
+        <label>🔒 PIN:</label>
+        <input type="number" id="inp-pin" class="parent-input" placeholder="0000">
+        <hr>
+        <button onclick="unlockAll()" style="width:100%; background:#FF9800; color:white; padding:10px; border-radius:10px; font-weight:bold;" id="lbl-unlock">🔓 Unlock All</button>
+    </div>
+
+    <div class="setting-group" style="margin-top:10px;">
+        <label><input type="checkbox" id="inp-sound" checked> 🔊 <span id="lbl-sound">Sound</span></label>
+    </div>
+
+    <button class="btn-start" onclick="checkStart()" id="lbl-start">Start!</button>
+    <button onclick="document.getElementById('overlay-info').style.display='flex'" style="display:block; margin:20px auto; background:none; color:#999; font-size:12px; cursor:pointer;">ℹ️ Info</button>
+</div>
+
+<div id="game-screen">
+    <div class="top-bar">
+        <div class="info-badge" id="timer-display">20:00</div>
+        <button onclick="requestPin()" style="background:white; border-radius:50%; width:40px; height:40px; font-size:20px; margin-left:10px; border:none; box-shadow:0 4px 10px rgba(0,0,0,0.1);">⚙️</button>
+    </div>
+
+    <div id="pet-area">
+        <div id="avatar-wrapper">
+            <div id="speech-bubble">Hallo!</div>
+            <div id="hat-slot"></div>
+            <div id="avatar" onclick="petDino()">🦖</div>
+        </div>
+    </div>
+
+    <div class="stats-container">
+        <div class="bar-label" id="lbl-sat">Sättigung</div>
+        <div class="bar-wrap">
+            <div id="hunger-bar"></div>
+        </div>
+        <div id="status-text" style="text-align:center; font-size:14px; margin-top:5px; color:#546E7A;">Hunger...</div>
+    </div>
+
+    <div class="controls">
+        <button id="pause-btn" onclick="togglePause()">⏸️</button>
+        <button id="bite-btn" onclick="takeBite()">Füttern 🥄</button>
+    </div>
+    <button onclick="manualFinish()" style="background:none; color:white; font-size:14px; margin-bottom:20px; text-shadow:0 1px 2px rgba(0,0,0,0.2); text-decoration: underline; padding: 10px;" id="lbl-empty">Teller leer</button>
+</div>
+
+<div id="overlay-msg" class="overlay"><div class="box"><h2 id="msg-t"></h2><p id="msg-b" style="font-size:18px; margin:15px 0;"></p><button class="btn-start" onclick="closeMsg()">OK</button></div></div>
+
+<div id="overlay-shop" class="overlay">
+    <div class="box">
+        <h3 id="lbl-shop-title">🛒 Shop</h3>
+        <div class="coin-display">🪙 <span id="shop-coins">0</span></div>
+        <div id="shop-list" class="shop-grid"></div>
+        <button onclick="document.getElementById('overlay-shop').style.display='none'" style="margin-top:15px; background:none; color:#888;">Schließen</button>
+    </div>
+</div>
+
+<div id="overlay-pin" class="overlay">
+    <div class="box">
+        <h3>🔒 Eltern PIN</h3>
+        <div id="pin-display" style="font-size:24px; letter-spacing:5px; background:#eee; padding:10px; border-radius:10px; min-height:30px; margin-bottom:10px;"></div>
+        <div class="pin-grid">
+            <button class="pin-btn" onclick="pinIn(1)">1</button><button class="pin-btn" onclick="pinIn(2)">2</button><button class="pin-btn" onclick="pinIn(3)">3</button>
+            <button class="pin-btn" onclick="pinIn(4)">4</button><button class="pin-btn" onclick="pinIn(5)">5</button><button class="pin-btn" onclick="pinIn(6)">6</button>
+            <button class="pin-btn" onclick="pinIn(7)">7</button><button class="pin-btn" onclick="pinIn(8)">8</button><button class="pin-btn" onclick="pinIn(9)">9</button>
+            <button class="pin-btn" onclick="pinClear()">C</button><button class="pin-btn" onclick="pinIn(0)">0</button><button class="pin-btn" style="background:#4CAF50; color:white" onclick="pinCheck()">OK</button>
+        </div>
+        <button onclick="document.getElementById('overlay-pin').style.display='none'" style="margin-top:15px; background:none; color:#888;">Abbrechen</button>
+    </div>
+</div>
+
+<div id="overlay-info" class="overlay">
+    <div class="box" style="text-align:left;">
+        <h3 style="text-align:center">ℹ️ Rechtliches & Info</h3>
+        <div class="legal-text">
+            <h4>Impressum (Angaben gemäß § 5 TMG)</h4>
+            <p>
+                <strong>Marcel Strauß</strong><br>
+                Harburger Straße 5a<br>
+                94405 Landau a.d.Isar<br>
+                Deutschland
+            </p>
+            <p>
+                <strong>Kontakt:</strong><br>
+                E-Mail: marcelpommern@gmail.com
+            </p>
+
+            <h4>Datenschutzerklärung</h4>
+            <p>
+                <strong>1. Verantwortlicher</strong><br>
+                Verantwortlich für die Datenverarbeitung ist Marcel Strauß (Adresse siehe oben).
+            </p>
+            <p>
+                <strong>2. Datenerfassung</strong><br>
+                Diese App speichert alle Daten (Name des Kindes, Einstellungen, Spielfortschritt) ausschließlich lokal auf Ihrem Endgerät im sogenannten "Local Storage" des Browsers. Es erfolgt keinerlei Übertragung von Daten an Server des Entwicklers oder an Dritte.
+            </p>
+            <p>
+                <strong>3. Rechte der Nutzer</strong><br>
+                Sie können Ihre gespeicherten Daten jederzeit löschen, indem Sie die App-Daten/Cache in den Einstellungen Ihres Gerätes löschen oder den "Reset"-Button in den Eltern-Einstellungen der App betätigen.
+            </p>
+            <p>
+                <strong>4. Kinder-App</strong><br>
+                Diese App richtet sich an Kinder und Eltern. Da keine personenbezogenen Daten online übertragen werden, ist die Privatsphäre von Kindern maximal geschützt.
+            </p>
+
+            <h4>Haftungsausschluss</h4>
+            <p>Diese App wird "wie besehen" zur Verfügung gestellt. Der Entwickler übernimmt keine Gewährleistung für die Fehlerfreiheit, Vollständigkeit oder Funktionsfähigkeit. Die Nutzung erfolgt auf eigene Gefahr. Für Schäden an Gerät oder Daten wird keine Haftung übernommen.</p>
+            
+            <h4>Kein Medizinprodukt</h4>
+            <p>Diese App dient ausschließlich der spielerischen Unterstützung bei Mahlzeiten. Sie ist <b>kein Medizinprodukt</b> und ersetzt keine ärztliche Beratung, Diagnose oder Therapie.</p>
+            
+            <p class="copyright">© 2025 Marcel Strauß. Alle Rechte vorbehalten.</p>
+        </div>
+        <button class="btn-start" style="margin-top:15px;" onclick="document.getElementById('overlay-info').style.display='none'">Schließen</button>
+    </div>
+</div>
+
+<script>
+// --- TRANSLATIONS (FIXED: Träum-Alarm and Plate Empty) ---
+const i18n = {
+    de: { t:"Dino Trainer", shop:"Shop", name:"Name", ani:"Tier", time:"Zeit", bites:"Bissen", dream:"Träum-Alarm", chew:"Kauen", par:"Eltern", meds:"Medikament", rew:"Belohnung", prog:"Fortschritt", snd:"Sound", st:"Start!", sat:"Sättigung", emp:"Teller leer", bef:"Vorher", aft:"Nachher", unl:"Freischalten", coin:"Münzen", buy:"Kaufen", eq:"Anziehen", wea:"Trägst du", mis:"Fehlen", hung:["Hunger!", "Mein Bauch knurrt!", "Essen bitte?"], yum:["Lecker!", "Schmeckt gut!", "Nom Nom!"], lov:["Hab dich lieb!", "Kitzel mich nicht!", "Du bist toll!"], alrt:"Träumst du?", chewT:"Gut kauen!", done:"Geschafft!", medA:"Denk an: " },
+    en: { t:"Dino Trainer", shop:"Shop", name:"Name", ani:"Pet", time:"Timer", bites:"Bites", dream:"Dream Alarm", chew:"Chew Time", par:"Parents", meds:"Meds", rew:"Reward", prog:"Progress", snd:"Sound", st:"Start!", sat:"Fullness", emp:"Plate empty", bef:"Before", aft:"After", unl:"Unlock All", coin:"Coins", buy:"Buy", eq:"Wear", wea:"Equipped", mis:"Need", hung:["Hungry!", "Tummy growling!", "Food please!"], yum:["Yummy!", "Tasty!", "Nom Nom!"], lov:["Love you!", "Stop tickling!", "You're great!"], alrt:"Are you dreaming?", chewT:"Chew well!", done:"Done!", medA:"Remember: " }
+};
+
+// DATA
+const animals=[{e:'🦖',n:'Dino',r:0},{e:'🦁',n:'Löwe',r:0},{e:'🦄',n:'Einhorn',r:0},{e:'🐵',n:'Affe',r:1},{e:'🐶',n:'Hund',r:2},{e:'🐺',n:'Wolf',r:3},{e:'🦊',n:'Fuchs',r:4},{e:'🦝',n:'Waschbär',r:5},{e:'🐱',n:'Katze',r:6},{e:'🐮',n:'Kuh',r:7},{e:'🦓',n:'Zebra',r:9},{e:'🦌',n:'Hirsch',r:11},{e:'🐼',n:'Panda',r:13},{e:'🦭',n:'Robbe',r:15},{e:'🐬',n:'Delfin',r:16},{e:'🐸',n:'Frosch',r:17},{e:'🐋',n:'WAL',r:18},{e:'🌹',n:'Rose',r:19},{e:'🌻',n:'Blume',r:20},{e:'🚓',n:'Polizei',r:21},{e:'🚘',n:'Auto',r:22},{e:'🚙',n:'Jeep',r:23},{e:'🛻',n:'Pickup',r:24},{e:'🚒',n:'Feuerwehr',r:25},{e:'🚑',n:'Ambulanz',r:26},{e:'🍎',n:'Apfel',r:27},{e:'🍒',n:'Kirsche',r:28},{e:'🍓',n:'Erdbeere',r:29},{e:'🚀',n:'Rakete',r:30}];
+const shopItems = [
+    {id:'none', i:'', n:'-', c:0},
+    {id:'cap', i:'🧢', n:'Kappe', c:500},
+    {id:'hat', i:'🎩', n:'Hut', c:700},
+    {id:'crown', i:'👑', n:'Krone', c:900},
+    {id:'glasses', i:'🕶️', n:'Brille', c:1100},
+    {id:'bow', i:'🎀', n:'Schleife', c:1300},
+    {id:'grad', i:'🎓', n:'Hut', c:1500},
+    {id:'top', i:'🎩', n:'Zylinder', c:1700}
+];
+const foodParticles = ['🥦','🥕','🍎','🍇','🧀','🥒','🍌','🍓','🥪'];
+
+// CONFIG
+let cfg = { 
+    lang: null, 
+    name:"", pin:"0000", bites:20, time:20, chew:5, dream:30, sound:true, emoji:"🦖", 
+    meds:"", medsTime:"before", reward:"", rTarget:5, rCurr:0, total:0,
+    coins: 0, inventory: ['none'], equipped: 'none'
+};
+
+let st = { eaten:0, paused:false, finished:false, chewing:false, timeLeft:0, lastAct:0 };
+let timer, chatTimer, pinCur="", audioCtx;
+
+// INIT
+window.onload = () => {
+    try {
+        const s = localStorage.getItem('dinoConfig_v41'); 
+        if(s) cfg = {...cfg, ...JSON.parse(s)};
+    } catch(e){}
+    
+    // Check if lang is valid, else reset
+    if(cfg.lang && cfg.lang !== 'de' && cfg.lang !== 'en') cfg.lang = null;
+
+    if(!cfg.lang) {
+        document.getElementById('lang-screen').style.display = 'block';
+    } else {
+        initUI();
+    }
+};
+
+function setLang(l) {
+    cfg.lang = l;
+    localStorage.setItem('dinoConfig_v41', JSON.stringify(cfg));
+    document.getElementById('lang-screen').style.display = 'none';
+    initUI();
+}
+
+function initUI() {
+    updateText();
+    document.getElementById('setup-screen').style.display = 'block';
+    
+    // Inputs fill
+    document.getElementById('inp-child-name').value = cfg.name;
+    if(cfg.pin && cfg.pin!=="0000") document.getElementById('inp-pin').value = cfg.pin;
+    document.getElementById('inp-bites').value = cfg.bites; updLbl('v-bites',cfg.bites);
+    document.getElementById('inp-time').value = cfg.time; updLbl('v-time',cfg.time);
+    document.getElementById('inp-chew').value = cfg.chew; updLbl('v-chew',cfg.chew);
+    document.getElementById('inp-dream').value = cfg.dream; updLbl('v-dream',cfg.dream);
+    document.getElementById('inp-meds').value = cfg.meds;
+    document.getElementById('inp-meds-time').value = cfg.medsTime;
+    document.getElementById('inp-reward').value = cfg.reward;
+    document.getElementById('inp-reward-target').value = cfg.rTarget;
+    document.getElementById('reward-count').textContent = cfg.rCurr;
+    document.getElementById('inp-sound').checked = cfg.sound;
+    document.getElementById('coin-count').textContent = cfg.coins;
+
+    // Reset Scale visual
+    document.getElementById('avatar-wrapper').style.transform = "scale(1)";
+
+    populateAnimals();
+    checkDayNight();
+    setInterval(checkDayNight, 60000);
+}
+
+function updateText() {
+    const L = i18n[cfg.lang] || i18n.de;
+    const s = (id, txt) => { let e=document.getElementById(id); if(e) e.textContent=txt; };
+    
+    s('lbl-title', L.t); s('lbl-shop', L.shop); s('lbl-shop-title', L.shop);
+    s('lbl-name', L.name); s('lbl-animal', L.ani);
+    s('lbl-time', L.time); s('lbl-bites', L.bites);
+    s('lbl-dream', L.dream); s('lbl-chew', L.chew);
+    s('lbl-parent', "⚙️ "+L.par); s('lbl-meds', L.meds);
+    s('lbl-reward', L.rew); s('lbl-progress', L.prog);
+    s('lbl-sound', L.snd); s('lbl-start', L.st);
+    s('lbl-unlock', "🔓 "+L.unl);
+    s('op-before', L.bef); s('op-after', L.aft);
+    s('lbl-sat', L.sat); s('lbl-empty', L.emp);
+    s('lbl-coins', L.coin);
+}
+
+function getTxt(key) { return (i18n[cfg.lang]||i18n.de)[key]; }
+function getRand(arrKey) { const arr = getTxt(arrKey); return arr[Math.floor(Math.random()*arr.length)]; }
+
+function populateAnimals() {
+    const sel = document.getElementById('inp-animal'); sel.innerHTML="";
+    let nxt=null;
+    let ct = Number(cfg.total)||0;
+    let hasSel = false;
+    animals.forEach(a => {
+        if(ct >= a.r || a.r === 0) {
+            let o = document.createElement('option'); o.value=a.e; o.textContent=a.e+" "+a.n;
+            if(a.e === cfg.emoji) { o.selected = true; hasSel = true; }
+            sel.appendChild(o);
+        } else if(!nxt) nxt=a;
+    });
+    if(!hasSel && sel.options.length>0) { sel.selectedIndex=0; cfg.emoji=sel.value; }
+    document.getElementById('unlock-info').textContent = nxt ? `${nxt.r - ct} x 🥣 -> ${nxt.e}` : "🎉";
+}
+
+function unlockAll() {
+    if(confirm("Unlock All?")) { cfg.total=100; cfg.coins+=5000; save(); populateAnimals(); document.getElementById('coin-count').textContent=cfg.coins; alert("Done!"); }
+}
+
+function updLbl(id,v) { document.getElementById(id).textContent = v==0?"Aus":v; }
+function save() {
+    cfg.name = document.getElementById('inp-child-name').value;
+    cfg.pin = document.getElementById('inp-pin').value || "0000";
+    cfg.bites = parseInt(document.getElementById('inp-bites').value);
+    cfg.time = parseInt(document.getElementById('inp-time').value);
+    cfg.chew = parseInt(document.getElementById('inp-chew').value);
+    cfg.dream = parseInt(document.getElementById('inp-dream').value);
+    cfg.sound = document.getElementById('inp-sound').checked;
+    const sel = document.getElementById('inp-animal'); if(sel.value) cfg.emoji = sel.value;
+    cfg.meds = document.getElementById('inp-meds').value;
+    cfg.medsTime = document.getElementById('inp-meds-time').value;
+    cfg.reward = document.getElementById('inp-reward').value;
+    cfg.rTarget = parseInt(document.getElementById('inp-reward-target').value);
+    localStorage.setItem('dinoConfig_v41', JSON.stringify(cfg));
+}
+
+// DAY NIGHT
+function checkDayNight() {
+    const h = new Date().getHours();
+    if(h >= 19 || h < 7) document.body.classList.add('night-mode');
+    else document.body.classList.remove('night-mode');
+}
+
+// SHOP
+function openShop() {
+    document.getElementById('shop-coins').textContent = cfg.coins;
+    const list = document.getElementById('shop-list'); list.innerHTML = "";
+    const L = i18n[cfg.lang]||i18n.de;
+    shopItems.forEach(item => {
+        const div = document.createElement('div'); div.className = "shop-item";
+        if(cfg.inventory.includes(item.id)) div.classList.add('owned');
+        if(cfg.equipped === item.id) div.classList.add('equipped');
+        let btnHtml = "";
+        if(cfg.inventory.includes(item.id)) {
+            if(cfg.equipped === item.id) btnHtml = `<button class="shop-btn" disabled>${L.wea}</button>`;
+            else btnHtml = `<button class="shop-btn btn-equip" onclick="equipItem('${item.id}')">${L.eq}</button>`;
+        } else {
+            if(cfg.coins >= item.c) btnHtml = `<button class="shop-btn btn-buy" onclick="buyItem('${item.id}', ${item.c})">${L.buy} (${item.c})</button>`;
+            else btnHtml = `<button class="shop-btn" disabled>${L.mis} ${item.c - cfg.coins}</button>`;
+        }
+        div.innerHTML = `<span class="item-icon">${item.i || '🚫'}</span><b>${item.n}</b><br>${item.id!='none'?`<span class="item-price">${item.c} 🪙</span>`:''}${btnHtml}`;
+        list.appendChild(div);
+    });
+    document.getElementById('overlay-shop').style.display='flex';
+}
+function buyItem(id, cost) { if(cfg.coins >= cost) { cfg.coins -= cost; cfg.inventory.push(id); equipItem(id); } }
+function equipItem(id) { cfg.equipped = id; save(); openShop(); document.getElementById('coin-count').textContent = cfg.coins; }
+
+// SPEECH (Optional)
+function speak(text) {
+    if(!cfg.sound || !window.speechSynthesis) return;
+    const u = new SpeechSynthesisUtterance(text);
+    const m = {de:'de-DE', en:'en-US'};
+    u.lang = m[cfg.lang] || 'de-DE';
+    u.rate = 1.1; u.pitch = 1.2;
+    window.speechSynthesis.speak(u);
+}
+
+// GAME
+function checkStart() {
+    save();
+    let greet = (cfg.lang==='de') ? "Hallo" : "Hello";
+    if(cfg.sound) speak(cfg.name ? `${greet} ${cfg.name}!` : greet+"!");
+    
+    if(cfg.meds && cfg.medsTime === "before") msg("💊", `${getTxt('medA')} <b>${cfg.meds}</b>`, "OK", initGame);
+    else initGame();
+}
+
+function initGame() {
+    document.getElementById('overlay-msg').style.display='none';
+    if(cfg.sound && !audioCtx) audioCtx = new (window.AudioContext||window.webkitAudioContext)();
+    
+    st = { eaten:0, paused:false, finished:false, chewing:false, timeLeft:cfg.time*60, lastAct:Date.now() };
+    document.getElementById('setup-screen').style.display='none';
+    document.getElementById('game-screen').style.display='flex';
+    document.getElementById('avatar').textContent = cfg.emoji;
+    
+    const hatItem = shopItems.find(x => x.id === cfg.equipped);
+    document.getElementById('hat-slot').textContent = hatItem ? hatItem.i : "";
+    document.getElementById('avatar').className = "mood-sad";
+    document.getElementById('hunger-bar').style.width = "0%";
+    
+    // GROWTH RESET
+    document.getElementById('avatar-wrapper').style.transform = "scale(1)";
+
+    // Status Text translated
+    const L = i18n[cfg.lang]||i18n.de;
+    document.getElementById('status-text').textContent = L.hung[0];
+    
+    document.getElementById('bite-btn').style.display='block';
+    document.getElementById('pause-btn').style.display='flex';
+    document.getElementById('bite-btn').disabled=false;
+    document.getElementById('bite-btn').textContent="🥄";
+    document.body.className = document.body.classList.contains('night-mode') ? 'night-mode' : '';
+    
+    clearInterval(timer); clearInterval(chatTimer);
+    timer = setInterval(loop, 1000);
+    chatTimer = setInterval(randomChat, 8000);
+    try { navigator.wakeLock.request('screen'); } catch(e){}
+}
+
+function loop() {
+    if(st.paused || st.finished) return;
+    const now = Date.now();
+    
+    if(cfg.time > 0) {
+        if(st.timeLeft > 0) st.timeLeft--;
+        let m = Math.floor(st.timeLeft/60), s = st.timeLeft%60;
+        document.getElementById('timer-display').textContent = `${m}:${s<10?'0'+s:s}`;
+    } else { document.getElementById('timer-display').textContent = "♾️"; }
+    
+    if(!st.chewing && cfg.dream > 0 && (now - st.lastAct)/1000 > cfg.dream) {
+        const av = document.getElementById('avatar');
+        if(!av.classList.contains('attention')) {
+             av.classList.add('attention'); document.body.classList.add('alarm-active');
+             const txt = getTxt('alrt');
+             document.getElementById('status-text').textContent = "🔔 " + txt;
+             playSnd('alarm'); speak(txt); say(txt);
+        } else { if(now % 2000 < 50) playSnd('alarm'); }
+    }
+}
+
+function takeBite() {
+    if(st.paused || st.finished || st.chewing) return;
+    st.lastAct = Date.now();
+    document.body.classList.remove('alarm-active');
+    document.getElementById('avatar').classList.remove('attention');
+    st.eaten++; playSnd('eat'); spawnCrumbs(); spawnFloatText();
+    let pct = (cfg.bites > 0) ? (st.eaten / cfg.bites) : (st.eaten / 20);
+    if(pct > 1) pct = 1;
+    document.getElementById('hunger-bar').style.width = (pct*100) + "%";
+    
+    // GROWTH LOGIC
+    let growFactor = 1 + (pct * 0.5); 
+    document.getElementById('avatar-wrapper').style.transform = `scale(${growFactor})`;
+
+    const av = document.getElementById('avatar');
+    if(pct < 0.3) av.className = "mood-sad";
+    else if(pct < 0.8) av.className = ""; 
+    else av.className = "mood-happy";
+    
+    if(cfg.bites > 0 && st.eaten >= cfg.bites) { finish(); return; }
+
+    if(cfg.chew > 0) {
+        st.chewing = true;
+        const btn = document.getElementById('bite-btn');
+        btn.disabled = true; av.classList.add('chewing');
+        let chewLeft = cfg.chew;
+        btn.textContent = `... ${chewLeft}`;
+        const chewTxt = getTxt('chewT');
+        document.getElementById('status-text').textContent = chewTxt;
+        speak(chewTxt);
+        const cTimer = setInterval(() => {
+            chewLeft--;
+            if(chewLeft > 0) btn.textContent = `... ${chewLeft}`;
+            else {
+                clearInterval(cTimer); st.chewing = false;
+                av.classList.remove('chewing'); st.lastAct = Date.now();
+                if(!st.paused) {
+                    btn.disabled = false; btn.textContent = "🥄";
+                    document.getElementById('status-text').textContent = "OK!";
+                    playSnd('ready');
+                }
+            }
+        }, 1000);
+    } else { 
+        const txt = getRand('yum');
+        say(txt); speak(txt);
+    }
+}
+
+function petDino() {
+    if(st.paused) return;
+    st.lastAct = Date.now();
+    document.body.classList.remove('alarm-active'); document.getElementById('avatar').classList.remove('attention');
+    playSnd('giggle');
+    const av = document.getElementById('avatar');
+    av.classList.add('pet-reaction');
+    setTimeout(()=>av.classList.remove('pet-reaction'), 300);
+    for(let i=0; i<3; i++) {
+        let h = document.createElement('div'); h.className='heart'; h.textContent='❤️';
+        h.style.left = (Math.random()*60+20)+'%'; h.style.top = '50%';
+        document.getElementById('pet-area').appendChild(h);
+        setTimeout(()=>h.remove(), 1500);
+    }
+    const txt = getRand('lov');
+    say(txt); speak(txt);
+}
+
+function randomChat() {
+    if(st.paused || st.finished || st.chewing) return;
+    const pct = cfg.bites>0 ? st.eaten/cfg.bites : 0;
+    if(Math.random() > 0.6) {
+        let txt = "";
+        if(pct < 0.3) txt = getRand('hung');
+        else if(pct > 0.8) txt = getTxt('yum')[0];
+        else txt = "OK!";
+        say(txt); speak(txt); 
+    }
+}
+
+function say(text) {
+    const b = document.getElementById('speech-bubble');
+    b.textContent = text; b.style.opacity = 1; b.style.transform = "translateY(0)";
+    setTimeout(() => { b.style.opacity = 0; b.style.transform = "translateY(10px)"; }, 2000);
+}
+
+function togglePause() {
+    st.paused = !st.paused;
+    const btn = document.getElementById('pause-btn');
+    const av = document.getElementById('avatar');
+    if(st.paused) {
+        btn.textContent = "▶️"; av.className = "mood-sleep";
+        document.getElementById('status-text').textContent = "Zzz...";
+        document.getElementById('bite-btn').disabled = true;
+        document.body.classList.remove('alarm-active');
+        speak("Gute Nacht");
+    } else {
+        btn.textContent = "⏸️"; av.className = "";
+        document.getElementById('status-text').textContent = "OK!";
+        st.lastAct = Date.now();
+        if(!st.chewing) document.getElementById('bite-btn').disabled = false;
+    }
+}
+
+// FIX: Make manualFinish visible to button
+function manualFinish() { 
+    finish(); 
+}
+
+function finish() {
+    if(st.finished) return;
+    st.finished = true;
+    clearInterval(timer); clearInterval(chatTimer);
+    document.body.classList.remove('alarm-active');
+    playSnd('win');
+    document.getElementById('bite-btn').style.display='none';
+    document.getElementById('pause-btn').style.display='none';
+    document.getElementById('avatar').className = "mood-happy";
+    document.getElementById('status-text').textContent = getTxt('done');
+    
+    cfg.total++; cfg.rCurr++; cfg.coins += 100; save();
+    
+    speak(getTxt('done'));
+    startConfetti();
+    setTimeout(()=>{
+        const ct = getTxt('coin');
+        msg(ct, `+ 100 ${ct}`, "OK", () => {
+             if(cfg.meds && cfg.medsTime === "after") {
+                msg("💊", `${getTxt('medA')} <b>${cfg.meds}</b>`, "OK", checkUnlocks);
+            } else { checkUnlocks(); }
+        });
+    }, 1500);
+}
+
+function checkUnlocks() {
+    if(cfg.reward && cfg.rCurr >= cfg.rTarget) {
+        msg("🎁", `${getTxt('rew')}!<br><b>${cfg.reward}</b>`, "OK", ()=>{ cfg.rCurr=0; save(); backMenu(); });
+        return;
+    }
+    let u = animals.find(x => x.r === cfg.total);
+    if(u) msg("🎉", `${u.e}<br>${u.n}`, "OK", backMenu);
+    else backMenu();
+}
+
+function backMenu() {
+    document.getElementById('game-screen').style.display='none';
+    initUI();
+}
+
+function spawnCrumbs() {
+    const av = document.getElementById('avatar');
+    for(let i=0; i<5; i++){
+        const el = document.createElement('div');
+        el.textContent = foodParticles[Math.floor(Math.random()*foodParticles.length)];
+        el.className = 'crumb';
+        el.style.left = '50%'; el.style.top = '40%';
+        const angle = Math.random() * Math.PI * 2;
+        const dist = 60 + Math.random() * 100;
+        el.style.setProperty('--tx', Math.cos(angle)*dist + 'px');
+        el.style.setProperty('--ty', Math.sin(angle)*dist + 'px');
+        document.getElementById('pet-area').appendChild(el);
+        setTimeout(()=>el.remove(), 1000);
+    }
+}
+function spawnFloatText() {
+    const el = document.createElement('div');
+    el.textContent = "+1"; el.className = 'float-text';
+    el.style.left = '60%'; el.style.top = '30%';
+    document.getElementById('pet-area').appendChild(el);
+    setTimeout(()=>el.remove(), 1000);
+}
+function startConfetti() {
+    for(let i=0;i<50;i++){
+        const c=document.createElement('div'); c.className='confetti'; 
+        c.style.position = 'fixed'; c.style.width='10px'; c.style.height='10px';
+        c.style.left=Math.random()*100+'vw'; c.style.top='-10px';
+        c.style.backgroundColor=`hsl(${Math.random()*360},100%,50%)`;
+        c.style.animation = `fall ${Math.random()*2+2}s linear forwards`;
+        document.body.appendChild(c);
+    }
+}
+function playSnd(t) {
+    if(!cfg.sound || !audioCtx) return;
+    const now = audioCtx.currentTime;
+    const osc = audioCtx.createOscillator();
+    const g = audioCtx.createGain();
+    osc.connect(g); g.connect(audioCtx.destination);
+    if(t==='eat') {
+        osc.frequency.setValueAtTime(600, now); osc.frequency.exponentialRampToValueAtTime(100, now+0.15);
+        g.gain.setValueAtTime(0.5, now); g.gain.linearRampToValueAtTime(0, now+0.15);
+        osc.start(now); osc.stop(now+0.15);
+    } else if(t==='giggle') {
+        osc.type='triangle'; osc.frequency.setValueAtTime(800, now);
+        osc.frequency.linearRampToValueAtTime(900, now+0.1); osc.frequency.linearRampToValueAtTime(800, now+0.2);
+        g.gain.setValueAtTime(0.1, now); g.gain.linearRampToValueAtTime(0, now+0.2);
+        osc.start(now); osc.stop(now+0.2);
+    } else if(t==='ready') {
+        osc.type='sine'; osc.frequency.setValueAtTime(800, now);
+        g.gain.setValueAtTime(0.1, now); g.gain.exponentialRampToValueAtTime(0.01, now+0.5);
+        osc.start(now); osc.stop(now+0.5);
+    } else if(t==='win') {
+        osc.type='square'; osc.frequency.setValueAtTime(523.25, now);
+        osc.frequency.setValueAtTime(659.25, now+0.2);
+        g.gain.setValueAtTime(0.1, now); g.gain.linearRampToValueAtTime(0, now+0.6);
+        osc.start(now); osc.stop(now+0.6);
+    } else if(t==='alarm') {
+        osc.type='sawtooth'; osc.frequency.setValueAtTime(150, now);
+        osc.frequency.linearRampToValueAtTime(100, now+0.3);
+        g.gain.setValueAtTime(0.1, now); g.gain.linearRampToValueAtTime(0, now+0.3);
+        osc.start(now); osc.stop(now+0.3);
+    }
+}
+function msg(t,b,btn,cb) {
+    document.getElementById('msg-t').innerHTML=t; document.getElementById('msg-b').innerHTML=b;
+    const bEl = document.getElementById('overlay-msg').querySelector('button');
+    bEl.textContent=btn; bEl.onclick = () => { document.getElementById('overlay-msg').style.display='none'; if(cb) cb(); };
+    document.getElementById('overlay-msg').style.display='flex';
+}
+function closeMsg() { document.getElementById('overlay-msg').style.display='none'; }
+function requestPin() { pinCur=""; document.getElementById('pin-display').textContent=""; document.getElementById('overlay-pin').style.display='flex'; }
+function pinIn(n) { if(pinCur.length<4) { pinCur+=n; document.getElementById('pin-display').textContent="*".repeat(pinCur.length); } }
+function pinClear() { pinCur=""; document.getElementById('pin-display').textContent=""; }
+function pinCheck() { if(pinCur === cfg.pin) { document.getElementById('overlay-pin').style.display='none'; backMenu(); } else { document.getElementById('pin-display').textContent="FALSCH"; setTimeout(pinClear, 500); } }
+function resetRewards() { if(confirm('Reset?')) { cfg.rCurr=0; save(); window.onload(); } }
+</script>
+</body>
+</html>
